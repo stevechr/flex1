@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flex Live Monitor</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b1120; color: #e2e8f0; padding: 2rem; margin: 0; }
+    h1 { color: #38bdf8; font-size: 1.4rem; margin-bottom: 1.5rem; }
+    .session { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    .session-header { font-size: 0.85rem; color: #94a3b8; margin-bottom: 1rem; border-bottom: 1px solid #334155; padding-bottom: 0.5rem; display: flex; justify-content: space-between; }
+    .field { margin-bottom: 0.75rem; }
+    .label { font-size: 0.75rem; text-transform: uppercase; color: #38bdf8; letter-spacing: 0.05em; }
+    .value { font-size: 1.2rem; font-weight: 600; background: #0f172a; padding: 0.5rem 0.75rem; border-radius: 6px; margin-top: 0.25rem; min-height: 1.5rem; word-break: break-all; }
+    button { background: #ef4444; color: white; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h1 style="margin:0;">Live Cross-Browser Monitor</h1>
+    <button id="clearBtn">Clear All</button>
+  </div>
+  <div id="feed">Waiting for live input from any browser...</div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    const db = getDatabase(initializeApp({
+      databaseURL: "https://console.firebase.google.com/project/flex-8c691/database/flex-8c691-default-rtdb/data/~2F?fb_gclid=Cj0KCQiAz9nYBhDbARIsAHKZyoswx6EYC5bNUelG2hzzUO39_JuP6W7dqi7B2tRNChQ0dRzNvsD9Ij0aApeWEALw_wcB&fb_utm_campaign=Cloud-SS-DR-Firebase-FY26-global-gsem-1713590&fb_utm_content=text-ad&fb_utm_medium=cpc&fb_utm_source=google&fb_utm_term=KW_firebase"
+    }));
+
+    const feed = document.getElementById("feed");
+    document.getElementById("clearBtn").onclick = () => remove(ref(db, "sessions"));
+
+    onValue(ref(db, "sessions"), (snapshot) => {
+      const sessions = snapshot.val();
+      if (!sessions) {
+        feed.innerHTML = "<p style='color:#64748b;'>No active input yet. Start typing on index.html in any browser.</p>";
+        return;
+      }
+
+      feed.innerHTML = Object.entries(sessions).map(([sessionId, fields]) => {
+        const firstField = Object.values(fields)[0] || {};
+        const fieldsHtml = Object.entries(fields).map(([key, data]) => `
+          <div class="field">
+            <div class="label">${key} <span style="color:#64748b;">(${data.time})</span></div>
+            <div class="value">${escapeHtml(data.value)}</div>
+          </div>
+        `).join("");
+
+        return `
+          <div class="session">
+            <div class="session-header">
+              <span>Session: <strong>${sessionId}</strong> (${firstField.browser || "Browser"})</span>
+            </div>
+            ${fieldsHtml}
+          </div>
+        `;
+      }).join("");
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
